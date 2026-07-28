@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit Record {{ record.audit_record_id }}</title>
+<style>
+  :root { --line: #d6dae1; --muted: #5b6470; --ink: #14181f; --ok: #157347; --bad: #b02a37; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 44px 24px; background: #f2f4f7; color: var(--ink);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  .sheet {
+    max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid var(--line);
+    border-radius: 10px; padding: 44px 52px;
+  }
+  header { border-bottom: 3px solid var(--ink); padding-bottom: 18px; margin-bottom: 8px; }
+  h1 { margin: 0 0 4px; font-size: 25px; letter-spacing: -0.01em; }
+  .record-id { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--muted); font-size: 14px; }
+  h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+    margin: 34px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  }
+  .verdict { display: inline-block; padding: 5px 16px; border-radius: 4px; font-weight: 700;
+             font-size: 14px; text-transform: uppercase; letter-spacing: 0.07em; margin-top: 10px; }
+  .verdict.approved { background: #d1e7dd; color: var(--ok); }
+  .verdict.denied { background: #f8d7da; color: var(--bad); }
+  .verdict.auto_approved { background: #e2e3e5; color: #41464b; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 0; vertical-align: top; border-bottom: 1px solid #eef0f3; }
+  th { width: 210px; color: var(--muted); font-weight: 500; padding-right: 20px; }
+  .mono, code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; }
+  table.evidence th { width: auto; font-weight: 600; color: var(--ink); border-bottom: 2px solid var(--line); }
+  .check { border-radius: 6px; padding: 13px 16px; margin-bottom: 10px; font-size: 14px; }
+  .check.pass { background: #d1e7dd; border-left: 4px solid var(--ok); }
+  .check.fail { background: #f8d7da; border-left: 4px solid var(--bad); }
+  .check strong { display: inline-block; min-width: 148px; }
+  details { margin-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  pre { background: #f6f8fa; border: 1px solid var(--line); border-radius: 6px;
+        padding: 16px; overflow-x: auto; font-size: 12.5px; line-height: 1.45; }
+  footer { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line);
+           color: var(--muted); font-size: 13px; }
+  @media print { body { background: #fff; padding: 0; } .sheet { border: 0; padding: 0; } details { display: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header>
+    <h1>Audit Record</h1>
+    <div class="record-id">{{ record.audit_record_id }} · record {{ position }} of {{ total }} in the chain</div>
+    <span class="verdict {{ record.decision }}">{{ record.decision.replace("_", " ") }}</span>
+  </header>
+
+  <h2>Authorization</h2>
+  <table>
+    <tr>
+      <th>Who authorized</th>
+      <td>
+        {% if record.decided_by %}
+          <strong>{{ record.decided_by.name }}</strong> — {{ record.decided_by.role }}
+          <div class="mono">{{ record.decided_by.user_id }}</div>
+        {% else %}
+          No human authorization required
+        {% endif %}
+      </td>
+    </tr>
+    <tr>
+      <th>Under what policy</th>
+      <td>
+        {% if record.policy %}
+          <span class="mono">{{ record.policy.policy_id }}</span> version {{ record.policy.version }}
+        {% else %}
+          No policy matched this action
+        {% endif %}
+      </td>
+    </tr>
+    <tr><th>Stated reason</th><td>{{ record.comment or "—" }}</td></tr>
+    <tr><th>Action requested at</th><td class="mono">{{ record.submitted_at }}</td></tr>
+    <tr><th>Decision recorded at</th><td class="mono">{{ record.decided_at }}</td></tr>
+  </table>
+
+  <h2>Action authorized</h2>
+  <table>
+    <tr><th>Type</th><td class="mono">{{ record.action.type }}</td></tr>
+    <tr><th>Description</th><td>{{ record.action.summary }}</td></tr>
+    {% for key, value in record.action.params.items() %}
+    <tr><th>{{ key }}</th><td class="mono">{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>Evidence of record</h2>
+  <table class="evidence">
+    <tr><th>Document</th><th>SHA-256 of contents</th></tr>
+    {% for item in record.evidence %}
+    <tr>
+      <td>{{ item.type.replace("_", " ") }}</td>
+      <td class="mono">{{ item.sha256 }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Proposing agent</h2>
+  <table>
+    <tr><th>Agent</th><td class="mono">{{ record.agent.agent_id }}</td></tr>
+    <tr><th>Agent version</th><td class="mono">{{ record.agent.agent_version }}</td></tr>
+    <tr><th>Model</th><td class="mono">{{ record.agent.model }}</td></tr>
+  </table>
+
+  <h2>Integrity</h2>
+  <div class="check {{ 'pass' if signature_check.ok else 'fail' }}">
+    <strong>Signature</strong> {{ signature_check.detail }}
+  </div>
+  <div class="check {{ 'pass' if chain_check.ok else 'fail' }}">
+    <strong>Chain</strong> {{ chain_check.detail }}
+  </div>
+  <table>
+    <tr><th>Algorithm</th><td class="mono">{{ record.signature.alg }}</td></tr>
+    <tr><th>Signing key</th><td class="mono">{{ key_id }}</td></tr>
+    <tr><th>Public key</th><td class="mono">{{ public_key }}</td></tr>
+    <tr><th>Signed digest</th><td class="mono">{{ record.signature.signed_sha256 }}</td></tr>
+    <tr><th>Signature</th><td class="mono">{{ record.signature.value }}</td></tr>
+    <tr><th>Previous record</th><td class="mono">{{ record.prev_record_sha256 or "none — first record" }}</td></tr>
+  </table>
+
+  <details>
+    <summary>Signed record, verbatim (RFC 8785 canonical JSON is what was hashed)</summary>
+    <pre>{{ record_json }}</pre>
+  </details>
+
+  <footer>
+    Verify independently, without asking this server to vouch for itself:<br>
+    <code>docker compose exec api python scripts/verify_audit.py {{ record.audit_record_id }}</code>
+  </footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,50 @@
+# Sentinel approval policy.
+#
+# Grammar: actions of type X, above threshold Y, require approval from role Z.
+# Evaluation is top-down, first match wins. No match -> auto-approve (still audited).
+#
+#   action_type  which action.type this rule applies to
+#   when         null = always applies. Otherwise {field, op, value}.
+#                field is a dotted path into the action object (e.g. params.amount_usd)
+#                op is one of: >=  >  ==  <
+#   require      role that must decide, and how many approvals (demo supports 1)
+#   timeout      how long the request stays open before it expires undecided
+
+- policy_id: pol-subscription-100k
+  version: 1
+  description: Subscription executions of $100,000 or more require a compliance officer.
+  action_type: investor.subscription.execute
+  when:
+    field: params.amount_usd
+    op: ">="
+    value: 100000
+  require:
+    role: compliance_officer
+    approvals: 1
+  timeout:
+    after_hours: 24
+    then: expire
+
+- policy_id: pol-wire-any
+  version: 1
+  description: Any outbound wire requires a finance admin, regardless of amount.
+  action_type: funds.wire.initiate
+  when: null
+  require:
+    role: finance_admin
+    approvals: 1
+  timeout:
+    after_hours: 4
+    then: expire
+
+- policy_id: pol-kyc-override-cco
+  version: 1
+  description: Overriding a failed or stale KYC check requires the chief compliance officer.
+  action_type: investor.kyc.override
+  when: null
+  require:
+    role: chief_compliance_officer
+    approvals: 1
+  timeout:
+    after_hours: 24
+    then: expire

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+
+# Generated at runtime: SQLite database, Ed25519 signing key, seeded evidence.
+atl-investor/demo/data/

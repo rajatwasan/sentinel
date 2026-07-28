@@ -1,0 +1,19 @@
+services:
+  api:
+    build: .
+    container_name: sentinel-api
+    ports:
+      - "8080:8080"
+    volumes:
+      # Bind-mounted so you can inspect the database, the signing key, and the
+      # evidence documents from the host during the demo.
+      - ./data:/app/data
+    environment:
+      SENTINEL_API_KEY: demo
+      SENTINEL_API_BASE: http://localhost:8080/v1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8080/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
